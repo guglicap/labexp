@@ -27,6 +27,7 @@ PARAMETER_HELP = {
 }
 
 NUM_FORMULA_GENES = 8
+BOTTOM_SKIP_FRACTION = 0.15
 
 
 def plan_score(sol, demands, T):
@@ -193,8 +194,15 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
             money += B[y - 1]
             year_demands = sorted(
                 of_year[y], key=lambda d: demand_prio[d.id], reverse=True)
+            n_skip = int(len(year_demands) * BOTTOM_SKIP_FRACTION)
+            kept_demands = year_demands[: len(
+                year_demands) - n_skip] if n_skip > 0 else year_demands
+            skipped_demands = year_demands[len(kept_demands):]
 
-            for d in year_demands:
+            for d in skipped_demands:
+                sol.block(d, "skipped bottom score")
+
+            for d in kept_demands:
                 ranked_p = path_ranking[d.id]
                 if not ranked_p:
                     sol.block(d, "no path")
