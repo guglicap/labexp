@@ -27,7 +27,7 @@ PARAMETER_HELP = {
 }
 
 NUM_FORMULA_GENES = 8
-BOTTOM_SKIP_FRACTION = 0.15
+MAX_DROP_FRACTION = 0.5
 
 
 def plan_score(sol, demands, T):
@@ -165,7 +165,7 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
         vec = dp_norm_vec[dp_key]
         return sum(weights[j] * vec[j] for j in range(NUM_FORMULA_GENES))
 
-    # B) Trasforma un cromosoma (NUM_FORMULA_GENES pesi in [-1, 1] + w in [0, 1]) in un piano valido
+    # B) Trasforma un cromosoma (NUM_FORMULA_GENES pesi in [-1, 1] + w in [0, 1] + drop_gene in [0, 1])
     def build_plan(chrom):
         spectrum = Spectrum(G)
         sol = EonSolution()
@@ -173,6 +173,7 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
         total_cost = 0.0
         weights = [float(x) for x in chrom[:NUM_FORMULA_GENES]]
         w = float(chrom[NUM_FORMULA_GENES])  # 0 = costo basso, 1 = pochi slot
+        drop_frac = float(chrom[NUM_FORMULA_GENES + 1]) * MAX_DROP_FRACTION
 
         dp_scores = {dp_key: score_dp(dp_key, weights)
                      for dp_key in dp_norm_vec}
@@ -194,7 +195,7 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
             money += B[y - 1]
             year_demands = sorted(
                 of_year[y], key=lambda d: demand_prio[d.id], reverse=True)
-            n_skip = int(len(year_demands) * BOTTOM_SKIP_FRACTION)
+            n_skip = int(len(year_demands) * drop_frac)
             kept_demands = year_demands[: len(
                 year_demands) - n_skip] if n_skip > 0 else year_demands
             skipped_demands = year_demands[len(kept_demands):]
@@ -267,15 +268,17 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
         return sol, total_cost
 
     # C) Configurazione ed esecuzione di PyGAD
-    chrom_len = NUM_FORMULA_GENES + 1
+    chrom_len = NUM_FORMULA_GENES + 2
     initial_pop = [
-        [0.0] * NUM_FORMULA_GENES + [0.0],
-        [0.0] * NUM_FORMULA_GENES + [0.5],
-        [0.0] * NUM_FORMULA_GENES + [1.0],
+        [0.0] * NUM_FORMULA_GENES + [0.0, 0.3],
+        [0.0] * NUM_FORMULA_GENES + [0.5, 0.3],
+        [0.0] * NUM_FORMULA_GENES + [1.0, 0.3],
     ][:pop_size]
     while len(initial_pop) < pop_size:
-        ind = [rng.uniform(-1.0, 1.0)
-               for _ in range(NUM_FORMULA_GENES)] + [rng.random()]
+        ind = (
+            [rng.uniform(-1.0, 1.0) for _ in range(NUM_FORMULA_GENES)]
+            + [rng.random(), rng.random()]
+        )
         initial_pop.append(ind)
 
     def fitness_func(ga_instance, solution, solution_idx):
@@ -283,7 +286,8 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
         return plan_score(sol, demands, T) - 1e-4 * total_cost
 
     gene_space = [{"low": -1.0, "high": 1.0} for _ in range(NUM_FORMULA_GENES)] + [
-        {"low": 0.0, "high": 1.0}
+        {"low": 0.0, "high": 1.0},
+        {"low": 0.0, "high": 1.0},
     ]
 
     ga = pygad.GA(
@@ -324,6 +328,9 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
     }
     winning_genes["cost_vs_slots_weight (w)"] = float(
         best_chrom[NUM_FORMULA_GENES])
+    drop_frac_val = float(
+        best_chrom[NUM_FORMULA_GENES + 1]) * MAX_DROP_FRACTION
+    winning_genes["drop_fraction"] = drop_frac_val
     sol.winning_genes = winning_genes
 
     print(f"\n--- Winning genes (fitness={best_fitness:.4f}) ---")
