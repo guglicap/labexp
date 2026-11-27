@@ -26,7 +26,7 @@ PARAMETER_HELP = {
     "n_gen": "Fixed number of generations to run.",
 }
 
-NUM_FORMULA_GENES = 7
+NUM_FORMULA_GENES = 8
 
 
 def plan_score(sol, demands, T):
@@ -86,7 +86,7 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
 
     for d in demands:
         opts_d = []
-        dp_tp_stats = {}  # p_idx -> list of (cost_total, n_3r)
+        dp_tp_stats = {}  # p_idx -> list of (cost_total, n_3r, slots_total)
 
         for tp in table:
             if tp.slots > S:
@@ -103,7 +103,8 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
                     valid_paths.append(
                         (p_idx, path, segs, regens, lp_cost, lp_slots))
                     dp_tp_stats.setdefault(p_idx, []).append(
-                        (lp_cost * n_lp, float(n_3r)))
+                        (lp_cost * n_lp, float(n_3r), float(lp_slots * n_lp))
+                    )
             if valid_paths:
                 min_c = min(vp[4] for vp in valid_paths) * n_lp
                 min_s = min(vp[5] for vp in valid_paths) * n_lp
@@ -116,13 +117,16 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
             if stats:
                 costs = [s[0] for s in stats]
                 r3s = [s[1] for s in stats]
+                slots_list = [s[2] for s in stats]
                 med_cost = statistics.median(costs)
                 exists_0_3r = 1.0 if any(r == 0.0 for r in r3s) else 0.0
                 med_3r = statistics.median(r3s)
+                med_slots = statistics.median(slots_list)
             else:
                 med_cost = 0.0
                 exists_0_3r = 0.0
                 med_3r = 0.0
+                med_slots = 0.0
 
             dp_raw[(d.id, p_idx)] = {
                 "worth": float(worth[d.id]),
@@ -132,6 +136,7 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
                 "med_cost": med_cost,
                 "exists_0_3r": exists_0_3r,
                 "med_3r": med_3r,
+                "med_slots": med_slots,
             }
 
     feature_keys = [
@@ -142,6 +147,7 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
         "med_cost",
         "exists_0_3r",
         "med_3r",
+        "med_slots",
     ]
     norm_maps = {
         k: _norm_dict({dp_key: dp_raw[dp_key][k] for dp_key in dp_raw})
@@ -302,6 +308,7 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
         "median normalized cost",
         "exists a path with 0 3R",
         "median normalized number of 3R",
+        "median normalized slots",
     ]
 
     winning_genes = {
