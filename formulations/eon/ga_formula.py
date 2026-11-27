@@ -1,5 +1,6 @@
 import math
 import random
+import statistics
 import pygad
 
 from pynet2plan.eon.helpers import (
@@ -25,7 +26,7 @@ PARAMETER_HELP = {
     "n_gen": "Fixed number of generations to run.",
 }
 
-NUM_FORMULA_GENES = 9
+NUM_FORMULA_GENES = 7
 
 
 def plan_score(sol, demands, T):
@@ -115,37 +116,32 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
             if stats:
                 costs = [s[0] for s in stats]
                 r3s = [s[1] for s in stats]
-                min_cost, avg_cost, max_cost = min(
-                    costs), sum(costs) / len(costs), max(costs)
+                med_cost = statistics.median(costs)
                 exists_0_3r = 1.0 if any(r == 0.0 for r in r3s) else 0.0
-                avg_3r = sum(r3s) / len(r3s)
+                med_3r = statistics.median(r3s)
             else:
-                min_cost = avg_cost = max_cost = 0.0
+                med_cost = 0.0
                 exists_0_3r = 0.0
-                avg_3r = 0.0
+                med_3r = 0.0
 
             dp_raw[(d.id, p_idx)] = {
                 "worth": float(worth[d.id]),
                 "year": float(d.year),
                 "traffic": float(d.traffic),
-                "avg_len": plen,
-                "avg_cost": avg_cost,
-                "min_cost": min_cost,
-                "max_cost": max_cost,
+                "med_len": plen,
+                "med_cost": med_cost,
                 "exists_0_3r": exists_0_3r,
-                "avg_3r": avg_3r,
+                "med_3r": med_3r,
             }
 
     feature_keys = [
         "worth",
         "year",
         "traffic",
-        "avg_len",
-        "avg_cost",
-        "min_cost",
-        "max_cost",
+        "med_len",
+        "med_cost",
         "exists_0_3r",
-        "avg_3r",
+        "med_3r",
     ]
     norm_maps = {
         k: _norm_dict({dp_key: dp_raw[dp_key][k] for dp_key in dp_raw})
@@ -302,12 +298,10 @@ def solve(G, demands, seed=1, k=3, pop_size=40, n_gen=60):
         "normalized worth",
         "normalized year",
         "normalized traffic",
-        "avg normalized length",
-        "avg normalized cost",
-        "min normalized cost",
-        "max normalized cost",
+        "median normalized length",
+        "median normalized cost",
         "exists a path with 0 3R",
-        "avg normalized number of 3R",
+        "median normalized number of 3R",
     ]
 
     winning_genes = {
